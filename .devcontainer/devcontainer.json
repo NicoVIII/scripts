@@ -1,14 +1,14 @@
 {
 	"name": "scripts",
 	// Tool versions are pinned here and nowhere else; CI runs inside this container.
-	"image": "mcr.microsoft.com/devcontainers/base:2.2.3-trixie",
+	"image": "mcr.microsoft.com/devcontainers/base:2.2.7-trixie",
 	"features": {
 		// Own (NicoVIII/devcontainer-features)
 		"ghcr.io/nicoviii/devcontainer-features/roc:0": {
-			"version": "2026-10-21-5349569"
+			"version": "2026-11-27-f79ae91"
 		},
 		"ghcr.io/nicoviii/devcontainer-features/just:0": {
-			"version": "1.58.0"
+			"version": "1.59.0"
 		},
 		// devcontainers-extra: no official or maintainer feature exists
 		"ghcr.io/devcontainers-extra/features/shellcheck:1": {
