@@ -5,7 +5,7 @@
 	"features": {
 		// Own (NicoVIII/devcontainer-features)
 		"ghcr.io/nicoviii/devcontainer-features/roc:0": {
-			"version": "2026-10-21-5349569"
+			"version": "2026-11-27-f79ae91"
 		},
 		"ghcr.io/nicoviii/devcontainer-features/just:0": {
 			"version": "1.58.0"

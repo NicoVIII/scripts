@@ -4,7 +4,7 @@
 ##
 ## Usage: flac_to_mka.sh [--title <title>] [--language <code>] [--keep-chapter-names] <flac_folder> <cover_image> <output.mka>
 app [main!] {
-	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.26.0/GddgvsGjiNXrHFW6au5i5dUDbTs8FinQdrgE2Gqmw53t.tar.zst",
+	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
 	shared: "../../shared/main.roc",
 }
 

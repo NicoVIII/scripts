@@ -4,7 +4,7 @@ This is a collection of useful scripts I use for various purposes. They are orga
 
 ## Roc scripts
 
-The Roc scripts need the new Roc compiler (the nightly pinned in `.devcontainer/devcontainer.json`, from [roc-lang/nightlies](https://github.com/roc-lang/nightlies/releases)) as `roc` on the PATH. They target [basic-cli](https://github.com/roc-lang/basic-cli) 0.26.0.
+The Roc scripts need the new Roc compiler (the nightly pinned in `.devcontainer/devcontainer.json`, from [roc-lang/nightlies](https://github.com/roc-lang/nightlies/releases)) as `roc` on the PATH. They target [basic-cli](https://github.com/roc-lang/basic-cli) 0.28.1.
 
 Each script is a folder with a `main.roc` entry point and a `<script>.sh` wrapper next to it, which is what you run. Modules used by several scripts of a category live in that category's `shared/` package (e.g. `audiobooks/shared/`), which apps import by relative path (`shared: "../../shared/main.roc"` from `audiobooks/tools/<script>/`).
 
