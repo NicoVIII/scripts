@@ -8,7 +8,7 @@
 			"version": "2026-11-27-f79ae91"
 		},
 		"ghcr.io/nicoviii/devcontainer-features/just:0": {
-			"version": "1.58.0"
+			"version": "1.59.0"
 		},
 		// devcontainers-extra: no official or maintainer feature exists
 		"ghcr.io/devcontainers-extra/features/shellcheck:1": {
