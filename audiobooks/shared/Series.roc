@@ -1,6 +1,6 @@
 import pf.Path
-import shared.Aac
-import shared.Config
+import Aac
+import Config
 import Naming
 
 ## Per-series naming settings, remembered so each series is set up only once.

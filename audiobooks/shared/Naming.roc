@@ -1,4 +1,4 @@
-import shared.Chapters
+import Chapters
 
 ## The scheme for series episodes: title "<series> <number> - <episode>", file
 ## name the same but with a file-safe series name and a zero-padded number,
