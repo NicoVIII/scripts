@@ -24,3 +24,4 @@ Pitfalls hit so far:
 - `{ ..record, field }` can't add fields that `record` doesn't have.
 - `U64` subtraction below zero crashes at runtime; compare before subtracting.
 - `Path.ext` is everything after the *first* dot, so `a ... b.mka` has no `mka` extension; check extensions with `shared.Extension.matches`.
+- `roc app.roc -- <args>` hands the `--` to the app too, so wrappers pass `"$@"` directly. `just check` does not run the wrappers; run one after a compiler upgrade.
