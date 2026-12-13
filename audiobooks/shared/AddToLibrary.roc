@@ -2,11 +2,13 @@ import pf.Path
 import pf.Stdout
 import Aac
 import Chapters
+import Cover
 import FolderToMka
 import Mkvmerge
 import Naming
 import Prompt
 import Series
+import WorkDir
 
 ## Turns a folder of per-chapter audio files and a cover image into a library
 ## entry: "<library>/<series>/<number> - <episode>/" holding the AAC working
@@ -130,11 +132,66 @@ AddToLibrary :: {}.{
 			},
 		)
 
-	## Packs the `format` files in `folder` into a new library entry, asking for
-	## everything else.
-	run! : [Flac, Mp3], { folder : Path, cover : Path } => Try({}, _)
-	run! = |format, input| {
-		prepared = FolderToMka.prepare!(format, input.folder, input.cover)?
+	## Prints the full path, so the image can be opened to check it.
+	confirm_cover! : Str, Path => Try([Use(Path), Declined], _)
+	confirm_cover! = |what, path| {
+		Stdout.line!("${what}: ${path.display()} (${Cover.details!(path)?})")?
+		use_it = Prompt.ask_parsed!("Use this cover? (y/n)", "y", Prompt.parse_yes_no)?
+		Ok(if (use_it) Use(path) else Declined)
+	}
+
+	ask_folder_cover! : Path => Try([Use(Path), Declined], _)
+	ask_folder_cover! = |folder|
+		match Cover.in_folder!(folder)? {
+			[] => Ok(Declined)
+			[image] => confirm_cover!("Found a cover", image)
+			images => {
+				options = images.map_try!(|path| Cover.details!(path).map_ok(|detail| { label: path.display(), detail, value: Use(path) }))?
+				Prompt.choose!("Covers in the folder", options, "n for none of them", |answer| if (Str.caseless_ascii_equals(answer, "n")) Ok(Declined) else Err("Choose a number or n."))
+			}
+		}
+
+	ask_embedded_cover! : Str, Path => Try([Use(Path), Declined], _)
+	ask_embedded_cover! = |audio, work_dir|
+		match Cover.extract!(audio, work_dir) {
+			Ok(image) => confirm_cover!("Found a cover embedded in the first audio file, extracted to", image)
+			Err(NoEmbeddedCover) => Ok(Declined)
+			Err(err) => Err(err)
+		}
+
+	ask_cover_path! : () => Try(Path, _)
+	ask_cover_path! = ||
+		Prompt.ask_valid!(
+			"Path of the cover image",
+			"",
+			|answer|
+				match Cover.from_path!(Path.unix(answer)) {
+					Ok(cover) => Ok(cover.path)
+					Err(UnsupportedCover(_)) => Err("The cover must be a .jpg, .jpeg or .png.")
+					Err(_) => Err("'${answer}' is not a file.")
+				},
+		)
+
+	## Searches the folder, then the first audio file, then asks for a path.
+	## `use!` gets the confirmed cover, which may only exist until it returns.
+	with_found_cover! : { folder : Path, infos : List({ path : Str, .. }), .. }, (Path => Try({}, _)) => Try({}, _)
+	with_found_cover! = |prepared, use!|
+		match ask_folder_cover!(prepared.folder)? {
+			Use(path) => use!(path)
+			Declined =>
+				WorkDir.in_cwd!(
+					|work_dir| {
+						first = prepared.infos.first()?
+						match ask_embedded_cover!(first.path, work_dir)? {
+							Use(path) => use!(path)
+							Declined => use!(ask_cover_path!()?)
+						}
+					},
+				)
+		}
+
+	add! : _, { path : Path, mime_type : Str, attachment_name : Str } => Try({}, _)
+	add! = |prepared, cover| {
 		chapter_names = ask_chapter_names!(FolderToMka.chapter_names(prepared))?
 		language = ask_language!()?
 		naming = ask_naming!(prepared)?
@@ -147,7 +204,7 @@ AddToLibrary :: {}.{
 		source.join(".ignore").write_bytes!([])?
 		mka = source.join("${naming.file_stem}.mka")
 		# A half-made entry would block the next attempt.
-		match FolderToMka.write!(prepared, { output: mka, title: naming.title, language, chapter_names }) {
+		match FolderToMka.write!(prepared, { output: mka, title: naming.title, language, chapter_names, cover }) {
 			Ok({}) => {}
 			Err(err) => {
 				entry.delete_all!()?
@@ -159,6 +216,22 @@ AddToLibrary :: {}.{
 		Aac.encode!({ input: mka, output: m4a, bitrate: naming.bitrate, cover: True }).map_err(|err| EncodeFailed(mka, m4a, naming.bitrate, err))?
 		Stdout.line!("Created ${entry.display()}")
 	}
+
+	## Packs the `format` files in `folder` into a new library entry, asking for
+	## everything else.
+	run! : [Flac, Mp3], { folder : Path, cover : [Given(Path), Search] } => Try({}, _)
+	run! = |format, input|
+		match input.cover {
+			Given(path) => {
+				# Before reading the files, so a typo shows right away.
+				cover = Cover.from_path!(path)?
+				add!(FolderToMka.prepare!(format, input.folder)?, cover)
+			}
+			Search => {
+				prepared = FolderToMka.prepare!(format, input.folder)?
+				with_found_cover!(prepared, |path| add!(prepared, Cover.from_path!(path)?))
+			}
+		}
 
 	describe_error : _ -> Try(Str, [Unknown])
 	describe_error = |err|

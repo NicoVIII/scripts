@@ -2,7 +2,6 @@ import pf.Duration
 import pf.Path
 import pf.Stderr
 import Chapters
-import Cover
 import Ffmpeg
 import Flac
 import Mkvmerge
@@ -29,9 +28,8 @@ FolderToMka :: {}.{
 
 	## Reads and validates the input, so callers can fail before slow work or
 	## prompts.
-	prepare! : [Flac, Mp3], Path, Path => Try(_, _)
-	prepare! = |format, folder, cover_path| {
-		cover = Cover.from_path!(cover_path)?
+	prepare! : [Flac, Mp3], Path => Try(_, _)
+	prepare! = |format, folder| {
 		# The concat demuxer resolves relative entries against the list file's
 		# directory, which is the work dir.
 		absolute = folder.absolute!()?
@@ -40,7 +38,7 @@ FolderToMka :: {}.{
 			Mp3 => Mp3.infos!(Tracks.files!(absolute, "mp3")?)?
 		}
 		warn_missing_titles!(infos)?
-		Ok({ format, folder: absolute, infos, cover })
+		Ok({ format, folder: absolute, infos })
 	}
 
 	default_title : { folder : Path, infos : List({ album : Try(Str, _), .. }), .. } -> Str
@@ -79,16 +77,21 @@ FolderToMka :: {}.{
 	write! : {
 		format : [Flac, Mp3],
 		infos : List({ path : Str, title : Try(Str, _), duration : Duration, .. }),
-		cover : { path : Path, mime_type : Str, attachment_name : Str },
 		..
-	}, { output : Path, title : Str, language : Str, chapter_names : List(Str) } => Try({}, _)
+	}, {
+		output : Path,
+		title : Str,
+		language : Str,
+		chapter_names : List(Str),
+		cover : { path : Path, mime_type : Str, attachment_name : Str },
+	} => Try({}, _)
 	write! = |prepared, spec|
 		WorkDir.in_cwd!(
 			|work_dir| {
 				chapters = work_dir.join("chapters.txt")
 				chapters.write_utf8!(Chapters.to_ogm(List.map2(spec.chapter_names, prepared.infos, |name, info| { title: name, duration: info.duration })))?
 				audio = concat!(prepared.format, prepared.infos.map(|info| info.path), work_dir)?
-				Mkvmerge.mux!({ output: spec.output, title: spec.title, language: spec.language, audio, chapters, cover: prepared.cover })
+				Mkvmerge.mux!({ output: spec.output, title: spec.title, language: spec.language, audio, chapters, cover: spec.cover })
 			},
 		)
 

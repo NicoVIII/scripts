@@ -13,6 +13,7 @@ import pf.Path
 import pf.Stdout
 import pf.Stderr
 import shared.Chapters
+import shared.Cover
 import shared.FolderToMka
 import shared.Mkvmerge
 
@@ -36,11 +37,12 @@ run! = |args| {
 	if parsed.output.exists!()? {
 		return Err(OutputExists(parsed.output))
 	}
-	prepared = FolderToMka.prepare!(Flac, parsed.folder, parsed.cover)?
+	cover = Cover.from_path!(parsed.cover)?
+	prepared = FolderToMka.prepare!(Flac, parsed.folder)?
 	title = parsed.title ?? FolderToMka.default_title(prepared)
 	names = FolderToMka.chapter_names(prepared)
 	chapter_names = if (parsed.keep_chapter_names) names else Chapters.clean(names)
-	FolderToMka.write!(prepared, { output: parsed.output, title, language: parsed.language, chapter_names })?
+	FolderToMka.write!(prepared, { output: parsed.output, title, language: parsed.language, chapter_names, cover })?
 	Stdout.line!("Created ${parsed.output.display()}")
 }
 

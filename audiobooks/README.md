@@ -18,7 +18,7 @@ The Roc scripts need `roc` on the PATH (see the [README](../README.md#roc-script
 For a folder with one flac file per chapter (named so that `sort -V` puts them in order):
 
 ```sh
-workflows/flac_to_library.sh <input_folder> <cover_image>
+workflows/flac_to_library.sh <input_folder> [<cover_image>]
 ```
 
 It asks for language, naming, working copy bitrate and the library folder (which must exist), then creates the entry with [`flac_to_mka`](#flac_to_mka) and [`mka_to_aac`](#mka_to_aac):
@@ -31,6 +31,7 @@ It asks for language, naming, working copy bitrate and the library folder (which
     └── Die drei Fragezeichen 214 - ... und der Geisterbunker.mka
 ```
 
+- Without `<cover_image>`, it looks for a jpg or png in the input folder, then for a cover embedded in the first audio file, and asks for a path if you decline both. It shows each image's full path, dimensions and file size before you confirm, so you can open it to check. An embedded cover is extracted to a hidden folder in the current directory for that, which is removed at the end.
 - The title is `Die drei ??? 214 - ... und der Geisterbunker`. An episode title starting with the series name gets it replaced by `...`. Series, number and episode are suggested from the `ALBUMARTIST` and `ALBUM` tags (albums like `Folge 214: <title>`, `214 - <title>` or `214/<title>`).
 - File and folder names use a file-safe series name and the number zero-padded. If a series name, episode title or book title contains characters Windows/SMB reject (`\ / : * ? " < > |`) or ends in a dot or space, you're asked for a file-safe variant.
 - If all chapter names repeat something, like the episode title in `215 - und die verlorene Zeit  (Teil 01)`, it shows them without it (`Teil 01`) and asks whether to use those. Only whole words are dropped, at least two, plus a separator they leave behind (the `:` in `Kapitel 01: <title>`), and never so much that just a number is left.
@@ -51,7 +52,7 @@ bitrate = "64k"
 ### mp3_to_library
 
 ```sh
-workflows/mp3_to_library.sh <input_folder> <cover_image>
+workflows/mp3_to_library.sh <input_folder> [<cover_image>]
 ```
 
 The same as [`flac_to_library`](#flac_to_library) for a folder with one mp3 file per chapter, using [`mp3_to_mka`](#mp3_to_mka) for the source copy. It shares the remembered series settings.

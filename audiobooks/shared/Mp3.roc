@@ -1,6 +1,5 @@
-import pf.Cmd
 import pf.Duration
-import pf.OsStr
+import Ffprobe
 import Tracks
 
 Mp3 :: {}.{
@@ -10,40 +9,26 @@ Mp3 :: {}.{
 	samples_per_frame : U64 -> U64
 	samples_per_frame = |sample_rate| if sample_rate >= 32_000 1152 else 576
 
-	## An empty or blank value counts as missing.
-	value_of : List(Str), Str -> Try(Str, [NotFound])
-	value_of = |lines, key|
-		lines
-			.keep_oks(|line| Str.drop_prefix_caseless_ascii(line, "${key}="))
-			.map(Str.trim)
-			.drop_if(Str.is_empty)
-			.first()
-			.map_err(|_| NotFound)
-
-	number_of : List(Str), Str -> Try(U64, [NotFound])
-	number_of = |lines, key| U64.from_str(value_of(lines, key)?).map_err(|_| NotFound)
-
 	## Parses ffprobe's `key=value` lines. The duration counts whole frames,
 	## since that is what each file contributes to the merged stream; the
 	## duration ffprobe reports leaves out the encoder's padding, so chapter
 	## marks would drift.
 	parse_probe : Str, Str -> Try({ path : Str, duration : Duration, sample_rate : U64, channels : U64, title : Try(Str, [NotFound]), album : Try(Str, [NotFound]), album_artist : Try(Str, [NotFound]) }, [NotMp3(Str, Str), UnexpectedFfprobeOutput(Str, Str)])
 	parse_probe = |path, output| {
-		lines = output.split_on("\n")
-		codec = value_of(lines, "codec_name") ?? "no audio"
+		codec = Ffprobe.value(output, "codec_name") ?? "no audio"
 		if codec != "mp3" {
 			return Err(NotMp3(path, codec))
 		}
-		match (number_of(lines, "sample_rate"), number_of(lines, "channels"), number_of(lines, "nb_read_packets")) {
+		match (Ffprobe.number(output, "sample_rate"), Ffprobe.number(output, "channels"), Ffprobe.number(output, "nb_read_packets")) {
 			(Ok(sample_rate), Ok(channels), Ok(frames)) if sample_rate > 0 =>
 				Ok({
 					path,
 					duration: Tracks.samples_to_duration(frames * samples_per_frame(sample_rate), sample_rate),
 					sample_rate,
 					channels,
-					title: value_of(lines, "TAG:title"),
-					album: value_of(lines, "TAG:album"),
-					album_artist: value_of(lines, "TAG:album_artist"),
+					title: Ffprobe.value(output, "TAG:title"),
+					album: Ffprobe.value(output, "TAG:album"),
+					album_artist: Ffprobe.value(output, "TAG:album_artist"),
 				})
 			_ => Err(UnexpectedFfprobeOutput(path, output))
 		}
@@ -51,12 +36,12 @@ Mp3 :: {}.{
 
 	info! : Str => Try({ path : Str, duration : Duration, sample_rate : U64, channels : U64, title : Try(Str, [NotFound]), album : Try(Str, [NotFound]), album_artist : Try(Str, [NotFound]) }, _)
 	info! = |path| {
-		output = Cmd.new("ffprobe")
-			.args(["-v", "error", "-select_streams", "a:0", "-count_packets"])
-			.args(["-show_entries", "stream=codec_name,sample_rate,channels,nb_read_packets:format_tags=title,album,album_artist"])
-			.args(["-of", "default=noprint_wrappers=1"])
-			.arg(OsStr.from_str(path))
-			.capture!()?
+		output = Ffprobe.show!({
+			path,
+			select: "a:0",
+			entries: "stream=codec_name,sample_rate,channels,nb_read_packets:format_tags=title,album,album_artist",
+			extra: ["-count_packets"],
+		})?
 		parse_probe(path, output)
 	}
 
