@@ -21,7 +21,7 @@ For a folder with one flac file per chapter (named so that `sort -V` puts them i
 workflows/flac_to_library.sh <input_folder> [<cover_image>]
 ```
 
-It asks for naming, working copy bitrate, language and the library folder (which must exist), then creates the entry with [`flac_to_mka`](#flac_to_mka) and [`mka_to_aac`](#mka_to_aac):
+It asks for the library folder (which must exist), naming, working copy bitrate and language, then creates the entry with [`flac_to_mka`](#flac_to_mka) and [`mka_to_aac`](#mka_to_aac):
 
 ```
 <library>/Die drei Fragezeichen/214 - ... und der Geisterbunker/
@@ -37,6 +37,10 @@ It asks for naming, working copy bitrate, language and the library folder (which
 - If all chapter names repeat something, like the episode title in `215 - und die verlorene Zeit  (Teil 01)`, it shows them without it (`Teil 01`) and asks whether to use those. Only whole words are dropped, at least two, plus a separator they leave behind (the `:` in `Kapitel 01: <title>`), and never so much that just a number is left.
 - The bitrate is picked from a menu: audiobook (48k) or audio drama (64k), or enter any bitrate like `56k`.
 - Enter `-` as the series for a standalone book: you're asked for the title instead, and the entry is `<library>/<title>/`.
+
+If the entry already exists, it lists what's in it and lets you cancel, replace it or enter another number and title. Replacing deletes everything in the old entry, including files you added, but only once the new one is completely finished: until then the new one is built in a hidden `.audiobook-*` folder next to it, so there has to be space for both. If you abort with Ctrl+C, delete that folder by hand. A folder that holds more than one book can't be replaced.
+
+If the series has an entry with the same number but another title, you can cancel, keep both or enter another number and title.
 
 If the merge fails, the entry is removed again. If only the encode fails, the source is kept and the error shows the `mka_to_aac` command to retry.
 

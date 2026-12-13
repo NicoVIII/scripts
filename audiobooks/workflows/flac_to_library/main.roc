@@ -1,8 +1,8 @@
 ## Turn a folder of per-chapter FLAC files and a cover image into a library
 ## entry: "<library>/<series>/<number> - <episode>/" holding the AAC working
 ## copy, with the chaptered source .mka in its "source/" folder. Asks for
-## language, naming, bitrate and library folder interactively, and which cover to
-## use if none is given.
+## library folder, naming, bitrate and language interactively, which cover to use
+## if none is given, and what to do about an entry that already exists.
 ##
 ## Usage: flac_to_library.sh <flac_folder> [<cover_image>]
 app [main!] {

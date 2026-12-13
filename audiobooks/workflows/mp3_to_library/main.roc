@@ -1,8 +1,8 @@
 ## Turn a folder of per-chapter MP3 files and a cover image into a library
 ## entry: "<library>/<series>/<number> - <episode>/" holding the AAC working
 ## copy, with the chaptered source .mka in its "source/" folder. Asks for
-## language, naming, bitrate and library folder interactively, and which cover to
-## use if none is given.
+## library folder, naming, bitrate and language interactively, which cover to use
+## if none is given, and what to do about an entry that already exists.
 ##
 ## Usage: mp3_to_library.sh <mp3_folder> [<cover_image>]
 app [main!] {

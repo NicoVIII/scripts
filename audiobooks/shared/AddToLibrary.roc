@@ -3,6 +3,7 @@ import pf.Stdout
 import Aac
 import Chapters
 import Cover
+import Entry
 import FolderToMka
 import Mkvmerge
 import Naming
@@ -86,59 +87,126 @@ AddToLibrary :: {}.{
 			}
 		}
 
-	## Tags only seed the defaults, since they vary between releases. `folder` is
-	## the entry's path below the library folder.
-	ask_naming! : { folder : Path, infos : List({ album : Try(Str, _), album_artist : Try(Str, _), .. }), .. } => Try({ title : Str, file_stem : Str, folder : List(Str), bitrate : Str, language : Str }, _)
-	ask_naming! = |prepared| {
-		infos = prepared.infos
+	## Tags only seed the defaults, since they vary between releases.
+	ask_series! : { infos : List({ album_artist : Try(Str, _), .. }), .. } => Try([Standalone, Series({ name : Str, file_name : Str, padding : U64, bitrate : Str, language : Str })], _)
+	ask_series! = |prepared| {
 		known = Series.load!()?
-		tagged_series = match infos.first() {
+		tagged = match prepared.infos.first() {
 			Ok({ album_artist: Ok(artist), .. }) => Series.find(known, artist).map_ok(|settings| settings.name) ?? artist
 			_ => ""
 		}
 		# An empty answer takes the tagged series, so "none" needs its own.
-		series = Prompt.ask!("Series (- for a standalone book)", tagged_series)?
+		series = Prompt.ask!("Series (- for a standalone book)", tagged)?
 		if Str.is_empty(series) or series == "-" {
-			title = Prompt.ask_parsed!("Title", FolderToMka.default_title(prepared), Prompt.non_empty)?
-			file_title = ask_file_safe!("title", title)?
-			return Ok({ title, file_stem: file_title, folder: [file_title], bitrate: ask_bitrate!()?, language: ask_language!()? })
+			Ok(Standalone)
+		} else {
+			Ok(Series(ask_series_settings!(known, series)?))
 		}
-		settings = ask_series_settings!(known, series)?
-		guess = match infos.first() {
-			Ok({ album: Ok(album), .. }) => Naming.parse_album(album)
-			_ => Err(NoMatch)
-		}
-		number = Prompt.ask_parsed!("Number", guess.map_ok(|parsed| parsed.number.to_str()) ?? "", parse_number)?
-		episode = Naming.elide_series(Prompt.ask_parsed!("Episode title", guess.map_ok(|parsed| parsed.episode) ?? "", Prompt.non_empty)?, settings.name)
-		file_episode = ask_file_safe!("episode title", episode)?
-		Ok({
-			title: Naming.title({ series: settings.name, number, episode }),
-			file_stem: Naming.file_stem({ file_series: settings.file_name, padding: settings.padding, number, episode: file_episode }),
-			folder: [settings.file_name, Naming.episode_folder({ padding: settings.padding, number, episode: file_episode })],
-			bitrate: settings.bitrate,
-			language: settings.language,
-		})
 	}
 
-	join_all : Path, List(Str) -> Path
-	join_all = |base, parts| parts.fold(base, |path, part| path.join(part))
+	## Suggested answers for `ask_title!`. The title is the episode's in a
+	## series.
+	title_defaults : [Standalone, Series(_)], { folder : Path, infos : List({ album : Try(Str, _), .. }), .. } -> { number : Str, title : Str }
+	title_defaults = |series, prepared|
+		match series {
+			Standalone => { number: "", title: FolderToMka.default_title(prepared) }
+			Series(_) => {
+				guess = match prepared.infos.first() {
+					Ok({ album: Ok(album), .. }) => Naming.parse_album(album)
+					_ => Err(NoMatch)
+				}
+				guess.map_ok(|parsed| { number: parsed.number.to_str(), title: parsed.episode }) ?? { number: "", title: "" }
+			}
+		}
+
+	## `folder` is the entry's path below the library folder, `answers` the
+	## defaults for asking again.
+	ask_title! : [Standalone, Series({ name : Str, file_name : Str, padding : U64, bitrate : Str, language : Str })], { number : Str, title : Str } => Try({ title : Str, file_stem : Str, folder : List(Str), number : [Numbered(U64), Unnumbered], answers : { number : Str, title : Str } }, _)
+	ask_title! = |series, defaults|
+		match series {
+			Standalone => {
+				title = Prompt.ask_parsed!("Title", defaults.title, Prompt.non_empty)?
+				file_title = ask_file_safe!("title", title)?
+				Ok({ title, file_stem: file_title, folder: [file_title], number: Unnumbered, answers: { number: "", title } })
+			}
+			Series(settings) => {
+				number = Prompt.ask_parsed!("Number", defaults.number, parse_number)?
+				answer = Prompt.ask_parsed!("Episode title", defaults.title, Prompt.non_empty)?
+				episode = Naming.elide_series(answer, settings.name)
+				file_episode = ask_file_safe!("episode title", episode)?
+				Ok({
+					title: Naming.title({ series: settings.name, number, episode }),
+					file_stem: Naming.file_stem({ file_series: settings.file_name, padding: settings.padding, number, episode: file_episode }),
+					folder: [settings.file_name, Naming.episode_folder({ padding: settings.padding, number, episode: file_episode })],
+					number: Numbered(number),
+					answers: { number: number.to_str(), title: answer },
+				})
+			}
+		}
 
 	## The library folder must exist, so a typo doesn't create a stray tree.
-	ask_entry! : List(Str) => Try(Path, _)
-	ask_entry! = |folder|
+	ask_library! : () => Try(Path, _)
+	ask_library! = ||
 		Prompt.ask_valid!(
 			"Library folder",
 			".",
-			|answer| {
-				entry = join_all(Path.unix(answer), folder)
-				match (Path.unix(answer).is_dir!(), entry.exists!()) {
-					(Ok(True), Ok(False)) => Ok(entry)
-					(Ok(True), Ok(True)) => Err("'${entry.display()}' already exists.")
-					(Ok(False), _) => Err("'${answer}' is not a folder.")
+			|answer|
+				match (Path.unix(answer).is_dir!(), Path.unix(answer).absolute!()) {
+					(Ok(True), Ok(library)) => Ok(library)
+					(Ok(False), _) | (Err(PathErr(NotFound, _)), _) => Err("'${answer}' is not a folder.")
 					(Err(err), _) | (_, Err(err)) => Err("Can't check '${answer}': ${Str.inspect(err)}")
-				}
-			},
+				},
 		)
+
+	## At most ten lines, since a whole series' folder can turn up here.
+	bullet_list : List(Str) -> Str
+	bullet_list = |lines| {
+		shown = lines.take_first(10).map(|line| "  ${line}")
+		hidden = lines.len() - shown.len()
+		Str.join_with(if (hidden > 0) shown.append("  ... and ${hidden.to_str()} more") else shown, "\n")
+	}
+
+	## What to do about an entry that is in the way. Nothing is the default, so
+	## an entry isn't replaced by just pressing Enter.
+	ask_conflict! : Path, [Numbered(U64), Unnumbered] => Try([Create, Replace, Rename, Cancel], _)
+	ask_conflict! = |entry, number| {
+		cancel = { label: "cancel", detail: "leave the library as it is", value: Cancel }
+		rename = match number {
+			Numbered(_) => { label: "rename", detail: "enter number and title again", value: Rename }
+			Unnumbered => { label: "rename", detail: "enter the title again", value: Rename }
+		}
+		match Entry.status!(entry, number)? {
+			Free => Ok(Create)
+			Taken({ files, replaceable }) => {
+				Stdout.line!("'${entry.display()}' already exists:\n${bullet_list(files)}")?
+				if replaceable {
+					replace = { label: "replace", detail: "delete all of it once the new one is finished", value: Replace }
+					Prompt.choose_only!("What now", [cancel, replace, rename])
+				} else {
+					Stdout.line!("It holds more than one book, so it can't be replaced.")?
+					Prompt.choose_only!("What now", [cancel, rename])
+				}
+			}
+			SameNumber(siblings) => {
+				Stdout.line!("The series already has this number:\n${bullet_list(siblings)}")?
+				add = { label: "add", detail: "keep both", value: Create }
+				Prompt.choose_only!("What now", [cancel, add, rename])
+			}
+		}
+	}
+
+	## Asks for the title until its entry is free or may be replaced.
+	ask_target! : Path, [Standalone, Series({ name : Str, file_name : Str, padding : U64, bitrate : Str, language : Str })], { number : Str, title : Str } => Try({ title : Str, file_stem : Str, entry : Path, action : [Create, Replace] }, _)
+	ask_target! = |library, series, defaults| {
+		named = ask_title!(series, defaults)?
+		entry = named.folder.fold(library, |path, part| path.join(part))
+		match ask_conflict!(entry, named.number)? {
+			Create => Ok({ title: named.title, file_stem: named.file_stem, entry, action: Create })
+			Replace => Ok({ title: named.title, file_stem: named.file_stem, entry, action: Replace })
+			Rename => ask_target!(library, series, named.answers)
+			Cancel => Err(Cancelled)
+		}
+	}
 
 	## Prints the full path, so the image can be opened to check it.
 	confirm_cover! : Str, Path => Try([Use(Path), Declined], _)
@@ -198,20 +266,28 @@ AddToLibrary :: {}.{
 				)
 		}
 
-	add! : _, { path : Path, mime_type : Str, attachment_name : Str } => Try({}, _)
-	add! = |prepared, cover| {
-		chapter_names = ask_chapter_names!(FolderToMka.chapter_names(prepared))?
-		naming = ask_naming!(prepared)?
-		entry = ask_entry!(naming.folder)?
-
-		source = entry.join("source")
+	make_source! : _, { title : Str, file_stem : Str, language : Str, chapter_names : List(Str), cover : { path : Path, mime_type : Str, attachment_name : Str }, .. }, Path => Try({}, _)
+	make_source! = |prepared, spec, folder| {
+		source = folder.join("source")
 		source.create_all!()?
 		# The NAS library skips folders marked like this, so it lists only the
 		# working copy.
 		source.join(".ignore").write_bytes!([])?
-		mka = source.join("${naming.file_stem}.mka")
-		# A half-made entry would block the next attempt.
-		match FolderToMka.write!(prepared, { output: mka, title: naming.title, language: naming.language, chapter_names, cover }) {
+		output = source.join("${spec.file_stem}.mka")
+		FolderToMka.write!(prepared, { output, title: spec.title, language: spec.language, chapter_names: spec.chapter_names, cover: spec.cover })
+	}
+
+	encode! : { file_stem : Str, bitrate : Str, .. }, Path => Try({}, _)
+	encode! = |spec, folder| {
+		mka = folder.join("source").join("${spec.file_stem}.mka")
+		m4a = folder.join("${spec.file_stem}.m4a")
+		Aac.encode!({ input: mka, output: m4a, bitrate: spec.bitrate, cover: True }).map_err(|err| EncodeFailed(mka, m4a, spec.bitrate, err))
+	}
+
+	create! : _, _, Path => Try({}, _)
+	create! = |prepared, spec, entry| {
+		# A half-made entry would be in the way of the next attempt.
+		match make_source!(prepared, spec, entry) {
 			Ok({}) => {}
 			Err(err) => {
 				entry.delete_all!()?
@@ -219,26 +295,58 @@ AddToLibrary :: {}.{
 			}
 		}
 		# A failed encode keeps the entry: the source is the slow part to make.
-		m4a = entry.join("${naming.file_stem}.m4a")
-		Aac.encode!({ input: mka, output: m4a, bitrate: naming.bitrate, cover: True }).map_err(|err| EncodeFailed(mka, m4a, naming.bitrate, err))?
-		Stdout.line!("Created ${entry.display()}")
+		encode!(spec, entry)
+	}
+
+	replace! : _, _, Path => Try({}, _)
+	replace! = |prepared, spec, entry|
+		Entry.replace!(
+			entry,
+			|folder| {
+				make_source!(prepared, spec, folder).map_err(|err| ReplaceFailed(entry, err))?
+				# Nothing is kept here, so there is no source to retry with.
+				encode!(spec, folder).map_err(|err| match err { EncodeFailed(_, _, _, cause) => ReplaceFailed(entry, cause) })
+			},
+		)
+
+	add! : _, [Given({ path : Path, mime_type : Str, attachment_name : Str }), Search] => Try({}, _)
+	add! = |prepared, cover_choice| {
+		library = ask_library!()?
+		series = ask_series!(prepared)?
+		target = ask_target!(library, series, title_defaults(series, prepared))?
+		(bitrate, language) = match series {
+			Standalone => (ask_bitrate!()?, ask_language!()?)
+			Series(settings) => (settings.bitrate, settings.language)
+		}
+		finish! = |cover| {
+			chapter_names = ask_chapter_names!(FolderToMka.chapter_names(prepared))?
+			spec = { title: target.title, file_stem: target.file_stem, bitrate, language, chapter_names, cover }
+			match target.action {
+				Create => create!(prepared, spec, target.entry)?
+				Replace => replace!(prepared, spec, target.entry)?
+			}
+			Stdout.line!("${if (target.action == Replace) "Replaced" else "Created"} ${target.entry.display()}")
+		}
+		match cover_choice {
+			Given(cover) => finish!(cover)
+			Search => with_found_cover!(prepared, |path| finish!(Cover.from_path!(path)?))
+		}
 	}
 
 	## Packs the `format` files in `folder` into a new library entry, asking for
 	## everything else.
 	run! : [Flac, Mp3], { folder : Path, cover : [Given(Path), Search] } => Try({}, _)
-	run! = |format, input|
-		match input.cover {
-			Given(path) => {
-				# Before reading the files, so a typo shows right away.
-				cover = Cover.from_path!(path)?
-				add!(FolderToMka.prepare!(format, input.folder)?, cover)
-			}
-			Search => {
-				prepared = FolderToMka.prepare!(format, input.folder)?
-				with_found_cover!(prepared, |path| add!(prepared, Cover.from_path!(path)?))
-			}
+	run! = |format, input| {
+		# Before reading the files, so a typo shows right away.
+		cover = match input.cover {
+			Given(path) => Given(Cover.from_path!(path)?)
+			Search => Search
 		}
+		match add!(FolderToMka.prepare!(format, input.folder)?, cover) {
+			Err(Cancelled) => Stdout.line!("Cancelled, the library is unchanged.")
+			result => result
+		}
+	}
 
 	describe_error : _ -> Try(Str, [Unknown])
 	describe_error = |err|
@@ -249,6 +357,14 @@ AddToLibrary :: {}.{
 				reason = Aac.describe_error(cause) ?? Str.inspect(cause)
 				Ok("Encoding failed: ${reason}\nThe source is kept; retry with: tools/mka_to_aac.sh '${mka.display()}' ${bitrate} '${m4a.display()}'")
 			}
-			other => FolderToMka.describe_error(other)
+			ReplaceFailed(entry, cause) => {
+				reason = Aac.describe_error(cause) ?? Str.inspect(cause)
+				Ok("Making the new entry failed: ${reason}\n'${entry.display()}' is unchanged.")
+			}
+			other =>
+				match Entry.describe_error(other) {
+					Ok(message) => Ok(message)
+					Err(Unknown) => FolderToMka.describe_error(other)
+				}
 		}
 }

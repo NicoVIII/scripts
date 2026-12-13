@@ -83,6 +83,13 @@ Naming :: {}.{
 	episode_folder : { padding : U64, number : U64, episode : Str } -> Str
 	episode_folder = |parts| "${Chapters.pad_left(parts.number, parts.padding)} - ${parts.episode}"
 
+	## The number of an `episode_folder`, whatever its padding.
+	folder_number : Str -> Try(U64, [NoMatch])
+	folder_number = |folder| {
+		parts = Str.split_first(folder, " - ").map_err(|_| NoMatch)?
+		U64.from_str(parts.before).map_err(|_| NoMatch)
+	}
+
 	file_stem : { file_series : Str, padding : U64, number : U64, episode : Str } -> Str
 	file_stem = |parts| "${parts.file_series} ${Chapters.pad_left(parts.number, parts.padding)} - ${parts.episode}"
 }
@@ -111,5 +118,7 @@ expect Naming.parse_album("072/Die Laser-Falle") == Ok({ number: 72, episode: "D
 expect Naming.parse_album("Adventskalender - 24 Tage im Weihnachtszirkus") == Err(NoMatch)
 expect Naming.parse_album("Der Hobbit") == Err(NoMatch)
 
+expect Naming.folder_number("007 - x - y") == Ok(7)
+expect Naming.folder_number("source") == Err(NoMatch)
 expect Naming.file_stem({ file_series: "Die drei Fragezeichen", padding: 3, number: 7, episode: "x" }) == "Die drei Fragezeichen 007 - x"
 expect Naming.episode_folder({ padding: 3, number: 7, episode: "x" }) == "007 - x"

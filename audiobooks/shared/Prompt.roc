@@ -77,6 +77,14 @@ Prompt :: {}.{
 		ask_parsed!("Choose 1-${options.len().to_str()}, or ${other}", "", |answer| pick(options, answer, parse_other))
 	}
 
+	## `choose!` without the option to answer anything but a number.
+	choose_only! : Str, List({ label : Str, detail : Str, value : a }) => Try(a, _)
+	choose_only! = |question, options| {
+		Stdout.line!("${question}:\n${menu(options)}")?
+		last = options.len().to_str()
+		ask_parsed!("Choose 1-${last}", "", |answer| pick(options, answer, |_| Err("Choose a number from 1 to ${last}.")))
+	}
+
 	## stty acts on its stdin, which must be the terminal.
 	stty! : Str => Try({}, _)
 	stty! = |setting| Cmd.new("stty").arg(OsStr.from_str(setting)).stdin(Inherit).call!()
