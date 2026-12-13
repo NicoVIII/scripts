@@ -48,6 +48,14 @@ padding = 3
 bitrate = "64k"
 ```
 
+### mp3_to_library
+
+```sh
+workflows/mp3_to_library.sh <input_folder> <cover_image>
+```
+
+The same as [`flac_to_library`](#flac_to_library) for a folder with one mp3 file per chapter, using [`mp3_to_mka`](#mp3_to_mka) for the source copy. It shares the remembered series settings.
+
 ### encode_audio_on_nas
 
 ```sh
@@ -82,6 +90,18 @@ tools/flac_to_mka.sh [--title <title>] [--language <code>] [--keep-chapter-names
 Merges the flacs into a chaptered mka with the cover (jpg or png) attached. Chapter names come from the `TITLE` tags, falling back to the file name, without what they all repeat (as in [`flac_to_library`](#flac_to_library)) unless `--keep-chapter-names` is given; the title defaults to the `ALBUM` tag, else the folder name.
 
 Requires ffmpeg, metaflac and mkvmerge. Intermediate files go into a hidden folder in the current directory, so it needs free space for one more copy of the book.
+
+### mp3_to_mka
+
+```sh
+tools/mp3_to_mka.sh [--title <title>] [--language <code>] [--keep-chapter-names] <mp3_folder> <cover_image> <output.mka>
+```
+
+The same as [`flac_to_mka`](#flac_to_mka) for mp3s. The audio is copied without re-encoding, so nothing is lost, but the short silence mp3 encoders add to each file (about 50 ms) stays at the chapter boundaries.
+
+All files need the same sample rate and number of channels. Files that aren't really mp3s despite their extension are rejected.
+
+Requires ffmpeg and mkvmerge.
 
 ### m4b_to_mka
 

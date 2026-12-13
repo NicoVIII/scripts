@@ -6,7 +6,7 @@ import Extension
 ## The per-chapter audio files of a book, whatever their format.
 Tracks :: {}.{
 
-	## metaflac and the ffmpeg concat list need text paths, so non-UTF-8 paths
+	## The media tools and the ffmpeg concat list need text paths, so non-UTF-8 paths
 	## are rejected up front instead of being mangled.
 	path_str : Path -> Try(Str, [NonUtf8Path(Path)])
 	path_str = |path|

@@ -132,7 +132,7 @@ AddToLibrary :: {}.{
 
 	## Packs the `format` files in `folder` into a new library entry, asking for
 	## everything else.
-	run! : [Flac], { folder : Path, cover : Path } => Try({}, _)
+	run! : [Flac, Mp3], { folder : Path, cover : Path } => Try({}, _)
 	run! = |format, input| {
 		prepared = FolderToMka.prepare!(format, input.folder, input.cover)?
 		chapter_names = ask_chapter_names!(FolderToMka.chapter_names(prepared))?

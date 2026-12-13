@@ -6,6 +6,7 @@ import Cover
 import Ffmpeg
 import Flac
 import Mkvmerge
+import Mp3
 import Tracks
 import WorkDir
 
@@ -28,7 +29,7 @@ FolderToMka :: {}.{
 
 	## Reads and validates the input, so callers can fail before slow work or
 	## prompts.
-	prepare! : [Flac], Path, Path => Try(_, _)
+	prepare! : [Flac, Mp3], Path, Path => Try(_, _)
 	prepare! = |format, folder, cover_path| {
 		cover = Cover.from_path!(cover_path)?
 		# The concat demuxer resolves relative entries against the list file's
@@ -36,6 +37,7 @@ FolderToMka :: {}.{
 		absolute = folder.absolute!()?
 		infos = match format {
 			Flac => Flac.infos!(Tracks.files!(absolute, "flac")?)?
+			Mp3 => Mp3.infos!(Tracks.files!(absolute, "mp3")?)?
 		}
 		warn_missing_titles!(infos)?
 		Ok({ format, folder: absolute, infos, cover })
@@ -52,12 +54,21 @@ FolderToMka :: {}.{
 	chapter_names : { infos : List({ path : Str, title : Try(Str, _), .. }), .. } -> List(Str)
 	chapter_names = |prepared| prepared.infos.map(|info| info.title ?? filename_stem(info.path))
 
-	concat! : [Flac], List(Str), Path => Try(Path, _)
+	concat! : [Flac, Mp3], List(Str), Path => Try(Path, _)
 	concat! = |format, files, work_dir|
 		match format {
 			Flac => {
 				audio = work_dir.join("merged.flac")
 				Ffmpeg.concat!(files, work_dir, audio, [])?
+				Ok(audio)
+			}
+			# The frames are copied, so the source copy keeps the original
+			# quality. Timestamps are counted up anew, because the ones of the
+			# files overlap by their encoder padding. Without a Xing header,
+			# which mkvmerge would turn into a frame of silence.
+			Mp3 => {
+				audio = work_dir.join("merged.mp3")
+				Ffmpeg.concat!(files, work_dir, audio, ["-c:a", "copy", "-bsf:a", "setts=ts=N*DURATION", "-write_xing", "0"])?
 				Ok(audio)
 			}
 		}
@@ -66,7 +77,7 @@ FolderToMka :: {}.{
 	## go with the audio files in order, e.g. from `chapter_names` or
 	## `Chapters.clean` of them.
 	write! : {
-		format : [Flac],
+		format : [Flac, Mp3],
 		infos : List({ path : Str, title : Try(Str, _), duration : Duration, .. }),
 		cover : { path : Path, mime_type : Str, attachment_name : Str },
 		..
@@ -89,7 +100,7 @@ FolderToMka :: {}.{
 			UnsupportedCover(cover) => Ok("Cover '${cover.display()}' must be a .jpg, .jpeg or .png.")
 			MixedSampleRates(rates) => Ok("The files have different sample rates (${Str.inspect(rates)}); they can't be concatenated.")
 			NonUtf8Path(path) => Ok("Path '${path.display()}' is not valid UTF-8.")
-			_ => Err(Unknown)
+			other => Mp3.describe_error(other)
 		}
 }
 
