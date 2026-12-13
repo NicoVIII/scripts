@@ -13,7 +13,7 @@ import pf.Path
 import pf.Stdout
 import pf.Stderr
 import shared.Chapters
-import shared.FlacToMka
+import shared.FolderToMka
 import shared.Mkvmerge
 
 usage : Str
@@ -36,11 +36,11 @@ run! = |args| {
 	if parsed.output.exists!()? {
 		return Err(OutputExists(parsed.output))
 	}
-	prepared = FlacToMka.prepare!(parsed.folder, parsed.cover)?
-	title = parsed.title ?? FlacToMka.default_title(prepared)
-	names = FlacToMka.chapter_names(prepared)
+	prepared = FolderToMka.prepare!(Flac, parsed.folder, parsed.cover)?
+	title = parsed.title ?? FolderToMka.default_title(prepared)
+	names = FolderToMka.chapter_names(prepared)
 	chapter_names = if (parsed.keep_chapter_names) names else Chapters.clean(names)
-	FlacToMka.write!(prepared, { output: parsed.output, title, language: parsed.language, chapter_names })?
+	FolderToMka.write!(prepared, { output: parsed.output, title, language: parsed.language, chapter_names })?
 	Stdout.line!("Created ${parsed.output.display()}")
 }
 
@@ -51,7 +51,7 @@ describe_error = |err|
 		BadLanguage(message) => message
 		OutputExists(output) => "'${output.display()}' already exists."
 		PathErr(NotFound, path) => "'${path.display()}' does not exist."
-		other => FlacToMka.describe_error(other) ?? Str.inspect(other)
+		other => FolderToMka.describe_error(other) ?? Str.inspect(other)
 	}
 
 main! : List(OsStr) => Try({}, _)
