@@ -63,26 +63,32 @@ AddToLibrary :: {}.{
 		}
 
 	## Settings of a series not set up yet are asked once and offered for saving.
-	ask_series_settings! : List({ name : Str, file_name : Str, padding : U64, bitrate : Str }), Str => Try({ name : Str, file_name : Str, padding : U64, bitrate : Str }, _)
+	ask_series_settings! : List({ name : Str, file_name : Str, padding : U64, bitrate : Str, language : Try(Str, [Missing]) }), Str => Try({ name : Str, file_name : Str, padding : U64, bitrate : Str, language : Str }, _)
 	ask_series_settings! = |known, series|
 		match Series.find(known, series) {
-			Ok(settings) => Ok(settings)
+			Ok(settings) => {
+				language = match settings.language {
+					Ok(code) => Mkvmerge.check_language(Mkvmerge.known_languages!()?, code).map_err(|message| BadSeriesLanguage(settings.name, message))?
+					Err(Missing) => ask_language!()?
+				}
+				Ok({ name: settings.name, file_name: settings.file_name, padding: settings.padding, bitrate: settings.bitrate, language })
+			}
 			Err(NotFound) => {
 				file_name = ask_file_safe!("series name", series)?
 				padding = Prompt.ask_parsed!("Pad the number in file names to how many digits", Series.default_padding.to_str(), parse_number)?
 				bitrate = ask_bitrate!()?
-				settings = { name: series, file_name, padding, bitrate }
+				language = ask_language!()?
 				remember = Prompt.ask_parsed!("Remember this for '${series}' in ${Series.config_file!()?.display()}? (y/n)", "y", Prompt.parse_yes_no)?
 				if remember {
-					Series.save!(settings)?
+					Series.save!({ name: series, file_name, padding, bitrate, language: Ok(language) })?
 				}
-				Ok(settings)
+				Ok({ name: series, file_name, padding, bitrate, language })
 			}
 		}
 
 	## Tags only seed the defaults, since they vary between releases. `folder` is
 	## the entry's path below the library folder.
-	ask_naming! : { folder : Path, infos : List({ album : Try(Str, _), album_artist : Try(Str, _), .. }), .. } => Try({ title : Str, file_stem : Str, folder : List(Str), bitrate : Str }, _)
+	ask_naming! : { folder : Path, infos : List({ album : Try(Str, _), album_artist : Try(Str, _), .. }), .. } => Try({ title : Str, file_stem : Str, folder : List(Str), bitrate : Str, language : Str }, _)
 	ask_naming! = |prepared| {
 		infos = prepared.infos
 		known = Series.load!()?
@@ -95,7 +101,7 @@ AddToLibrary :: {}.{
 		if Str.is_empty(series) or series == "-" {
 			title = Prompt.ask_parsed!("Title", FolderToMka.default_title(prepared), Prompt.non_empty)?
 			file_title = ask_file_safe!("title", title)?
-			return Ok({ title, file_stem: file_title, folder: [file_title], bitrate: ask_bitrate!()? })
+			return Ok({ title, file_stem: file_title, folder: [file_title], bitrate: ask_bitrate!()?, language: ask_language!()? })
 		}
 		settings = ask_series_settings!(known, series)?
 		guess = match infos.first() {
@@ -110,6 +116,7 @@ AddToLibrary :: {}.{
 			file_stem: Naming.file_stem({ file_series: settings.file_name, padding: settings.padding, number, episode: file_episode }),
 			folder: [settings.file_name, Naming.episode_folder({ padding: settings.padding, number, episode: file_episode })],
 			bitrate: settings.bitrate,
+			language: settings.language,
 		})
 	}
 
@@ -194,7 +201,6 @@ AddToLibrary :: {}.{
 	add! : _, { path : Path, mime_type : Str, attachment_name : Str } => Try({}, _)
 	add! = |prepared, cover| {
 		chapter_names = ask_chapter_names!(FolderToMka.chapter_names(prepared))?
-		language = ask_language!()?
 		naming = ask_naming!(prepared)?
 		entry = ask_entry!(naming.folder)?
 
@@ -205,7 +211,7 @@ AddToLibrary :: {}.{
 		source.join(".ignore").write_bytes!([])?
 		mka = source.join("${naming.file_stem}.mka")
 		# A half-made entry would block the next attempt.
-		match FolderToMka.write!(prepared, { output: mka, title: naming.title, language, chapter_names, cover }) {
+		match FolderToMka.write!(prepared, { output: mka, title: naming.title, language: naming.language, chapter_names, cover }) {
 			Ok({}) => {}
 			Err(err) => {
 				entry.delete_all!()?
@@ -238,6 +244,7 @@ AddToLibrary :: {}.{
 	describe_error = |err|
 		match err {
 			BadSeriesConfig(path, line, message) => Ok("${path.display()}, line ${line.to_str()}: ${message}")
+			BadSeriesLanguage(series, message) => Ok("Series '${series}' in series.toml: ${message}")
 			EncodeFailed(mka, m4a, bitrate, cause) => {
 				reason = Aac.describe_error(cause) ?? Str.inspect(cause)
 				Ok("Encoding failed: ${reason}\nThe source is kept; retry with: tools/mka_to_aac.sh '${mka.display()}' ${bitrate} '${m4a.display()}'")

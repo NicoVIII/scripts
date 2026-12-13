@@ -21,7 +21,7 @@ For a folder with one flac file per chapter (named so that `sort -V` puts them i
 workflows/flac_to_library.sh <input_folder> [<cover_image>]
 ```
 
-It asks for language, naming, working copy bitrate and the library folder (which must exist), then creates the entry with [`flac_to_mka`](#flac_to_mka) and [`mka_to_aac`](#mka_to_aac):
+It asks for naming, working copy bitrate, language and the library folder (which must exist), then creates the entry with [`flac_to_mka`](#flac_to_mka) and [`mka_to_aac`](#mka_to_aac):
 
 ```
 <library>/Die drei Fragezeichen/214 - ... und der Geisterbunker/
@@ -40,14 +40,17 @@ It asks for language, naming, working copy bitrate and the library folder (which
 
 If the merge fails, the entry is removed again. If only the encode fails, the source is kept and the error shows the `mka_to_aac` command to retry.
 
-The first time a series comes up, it asks for its file-safe name (only if needed), the padding (default 3) and the bitrate, and offers to remember them in `~/.config/audiobooks/series.toml` (`$XDG_CONFIG_HOME` is honoured). Later runs skip those questions; the series name is matched ignoring case, so the spelling you saved wins over the tag's. The file is plain TOML you can edit:
+The first time a series comes up, it asks for its file-safe name (only if needed), the padding (default 3), the bitrate and the language, and offers to remember them in `~/.config/audiobooks/series.toml` (`$XDG_CONFIG_HOME` is honoured). Later runs skip those questions; the series name is matched ignoring case, so the spelling you saved wins over the tag's. The file is plain TOML you can edit:
 
 ```toml
 ["Die drei ???"]
 file_name = "Die drei Fragezeichen"
 padding = 3
 bitrate = "64k"
+language = "ger"
 ```
+
+Entries without a `language` line, like those saved before it was a setting, get the question on every run; add the line to stop that. `language = ""` means no language.
 
 ### mp3_to_library
 
