@@ -42,16 +42,21 @@ Naming :: {}.{
 			Err(_) => False
 		}
 
-	## Releases tag e.g. "Folge 214: und der Geisterbunker" or "Folge 238:
-	## Falsche Schuld (Folge 238)". Tags vary between releases, so this only
+	## Releases tag e.g. "Folge 214: und der Geisterbunker", "Folge 238:
+	## Falsche Schuld (Folge 238)", "39 - Die geheime Macht der Zauberflöte" or
+	## "072/Die Laser-Falle". Tags vary between releases, so this only
 	## suggests prompt defaults. German titles start capitalized, so a lowercase
 	## start means the release cut off the series name.
 	parse_album : Str -> Try({ number : U64, episode : Str }, [NoMatch])
 	parse_album = |album| {
-		parts = Str.split_first(album, ": ").map_err(|_| NoMatch)?
-		number = U64.from_str(Str.drop_prefix(parts.before, "Folge ")).map_err(|_| NoMatch)?
-		episode = Str.drop_suffix(parts.after, " (Folge ${number.to_str()})")
-		Ok({ number, episode: if (starts_lowercase(episode)) "... ${episode}" else episode })
+		split_number = |separator| {
+			parts = Str.split_first(album, separator).map_err(|_| NoMatch)?
+			number = U64.from_str(Str.drop_prefix(parts.before, "Folge ")).map_err(|_| NoMatch)?
+			Ok({ number, rest: parts.after })
+		}
+		found = [": ", " - ", "/"].keep_oks(split_number).first().map_err(|_| NoMatch)?
+		episode = Str.drop_suffix(found.rest, " (Folge ${found.number.to_str()})")
+		Ok({ number: found.number, episode: if (starts_lowercase(episode)) "... ${episode}" else episode })
 	}
 
 	title : { series : Str, number : U64, episode : Str } -> Str
@@ -73,6 +78,9 @@ expect Naming.elide_series("TKKGs Geheimnis", "TKKG") == "TKKGs Geheimnis"
 
 expect Naming.parse_album("Folge 214: und der Geisterbunker") == Ok({ number: 214, episode: "... und der Geisterbunker" })
 expect Naming.parse_album("Folge 238: Falsche Schuld (Folge 238)") == Ok({ number: 238, episode: "Falsche Schuld" })
+expect Naming.parse_album("39 - Die geheime Macht der Zauberflöte") == Ok({ number: 39, episode: "Die geheime Macht der Zauberflöte" })
+expect Naming.parse_album("072/Die Laser-Falle") == Ok({ number: 72, episode: "Die Laser-Falle" })
+expect Naming.parse_album("Adventskalender - 24 Tage im Weihnachtszirkus") == Err(NoMatch)
 expect Naming.parse_album("Der Hobbit") == Err(NoMatch)
 
 expect Naming.file_stem({ file_series: "Die drei Fragezeichen", padding: 3, number: 7, episode: "x" }) == "Die drei Fragezeichen 007 - x"
