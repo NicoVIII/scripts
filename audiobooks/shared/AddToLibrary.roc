@@ -59,7 +59,7 @@ AddToLibrary :: {}.{
 	ask_file_safe! = |what, value|
 		match Naming.check_file_name(value) {
 			Ok(_) => Ok(value)
-			Err(_) => Prompt.ask_parsed!("'${value}' can't be used in file names. File-safe ${what}", "", Naming.check_file_name)
+			Err(_) => Prompt.ask_parsed!("'${value}' can't be used in file names. File-safe ${what}", Naming.suggest_file_name(value), Naming.check_file_name)
 		}
 
 	## Settings of a series not set up yet are asked once and offered for saving.

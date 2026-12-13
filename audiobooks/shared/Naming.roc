@@ -26,6 +26,24 @@ Naming :: {}.{
 		}
 	}
 
+	trim_end_dots : Str -> Str
+	trim_end_dots = |name| {
+		trimmed = Str.trim(Str.drop_suffix(name, "."))
+		if trimmed == name name else trim_end_dots(trimmed)
+	}
+
+	## A name `check_file_name` accepts, as close to `name` as possible, or an
+	## empty one if nothing is left. Separators become dashes, so the words
+	## around them stay apart; the rest is dropped.
+	suggest_file_name : Str -> Str
+	suggest_file_name = |name| {
+		dashed = [(": ", " - "), (":", "-"), ("/", "-"), ("\\", "-")].fold(name, |text, (from, to)| Str.replace_each(text, from, to))
+		printable = Str.from_utf8_lossy(Str.to_utf8(dashed).keep_if(|byte| byte >= 32))
+		allowed = forbidden_chars.fold(printable, |text, char| Str.replace_each(text, char, ""))
+		words = allowed.split_on(" ").drop_if(Str.is_empty)
+		trim_end_dots(Str.join_with(words, " "))
+	}
+
 	## Episode titles often start with the series name ("Die drei ??? und der
 	## Geisterbunker"), which the full title would repeat.
 	elide_series : Str, Str -> Str
@@ -72,6 +90,16 @@ Naming :: {}.{
 expect Naming.check_file_name("Die drei ??? 214").is_err()
 expect Naming.check_file_name("a.") == Err("'a.' ends with a dot or space, which Windows drops.")
 expect Naming.check_file_name("Die drei Fragezeichen 214 - ... und der Geisterbunker.mka") == Ok("Die drei Fragezeichen 214 - ... und der Geisterbunker.mka")
+
+expect Naming.suggest_file_name("Warum haben Schafe Locken?") == "Warum haben Schafe Locken"
+expect Naming.suggest_file_name("Wer ist \"X\" ? Teil 2") == "Wer ist X Teil 2"
+expect Naming.suggest_file_name("Mini-Fall/Alarm: Die Ritter kommen ...") == "Mini-Fall-Alarm - Die Ritter kommen"
+expect Naming.suggest_file_name("... und der Geisterbunker?") == "... und der Geisterbunker"
+expect Naming.suggest_file_name("???") == ""
+expect {
+	names = ["a?.", "a. ?", "a:", "a/b\\c", "x\ty", "<a|b>*", ". . ?"]
+	names.map(Naming.suggest_file_name).drop_if(Str.is_empty).all(|name| Naming.check_file_name(name).is_ok())
+}
 
 expect Naming.elide_series("Die drei ??? und der Geisterbunker", "Die drei ???") == "... und der Geisterbunker"
 expect Naming.elide_series("TKKGs Geheimnis", "TKKG") == "TKKGs Geheimnis"
