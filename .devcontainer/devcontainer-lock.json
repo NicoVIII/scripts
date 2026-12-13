@@ -11,9 +11,9 @@
       "integrity": "sha256:64ecc19b8a284a50fca91816bc7e93607c85064690ac365b00f54f3ebc5677a8"
     },
     "ghcr.io/nicoviii/devcontainer-features/roc:0": {
-      "version": "0.1.0",
-      "resolved": "ghcr.io/nicoviii/devcontainer-features/roc@sha256:0431861bda995a4a0b61bd8d355071b2f2dc30177b2a274f0c0f8092b0f432c9",
-      "integrity": "sha256:0431861bda995a4a0b61bd8d355071b2f2dc30177b2a274f0c0f8092b0f432c9"
+      "version": "0.2.0",
+      "resolved": "ghcr.io/nicoviii/devcontainer-features/roc@sha256:664b7cfec7d418d35773ceee2095bc5c40676f9cd9c6bbd211184a912f380a6f",
+      "integrity": "sha256:664b7cfec7d418d35773ceee2095bc5c40676f9cd9c6bbd211184a912f380a6f"
     }
   }
 }

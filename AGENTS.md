@@ -10,7 +10,7 @@
 
 ## Roc
 
-The scripts use a new-compiler nightly whose syntax and builtins differ from older Roc docs. Look things up instead of guessing:
+The scripts use the new compiler (0.1.0 and later), whose syntax and builtins differ from docs of the older alpha releases. Look things up instead of guessing:
 
 - Builtin signatures are embedded in the binary: `strings -n 3 "$(command -v roc)" | grep -E '^\t\t<name> :'`.
 - basic-cli sources are in `~/.cache/roc/packages/<hash>/`, where `<hash>` is the file name in the platform URL.
