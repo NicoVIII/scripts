@@ -90,8 +90,9 @@ AddToLibrary :: {}.{
 			Ok({ album_artist: Ok(artist), .. }) => Series.find(known, artist).map_ok(|settings| settings.name) ?? artist
 			_ => ""
 		}
-		series = Prompt.ask!("Series (empty for a standalone book)", tagged_series)?
-		if Str.is_empty(series) {
+		# An empty answer takes the tagged series, so "none" needs its own.
+		series = Prompt.ask!("Series (- for a standalone book)", tagged_series)?
+		if Str.is_empty(series) or series == "-" {
 			title = Prompt.ask_parsed!("Title", FolderToMka.default_title(prepared), Prompt.non_empty)?
 			file_title = ask_file_safe!("title", title)?
 			return Ok({ title, file_stem: file_title, folder: [file_title], bitrate: ask_bitrate!()? })
