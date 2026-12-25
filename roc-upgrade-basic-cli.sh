@@ -32,7 +32,7 @@ sed -i -E "s#https://github.com/roc-lang/basic-cli/releases/download/[^\"]+\.tar
 printf 'Updated %s\n' "${files[@]#"$repo_root"/}"
 
 # Recent releases state the oldest compiler nightly they work with.
-echo "Required: $(echo "$release" | jq -r '.body' | grep -m1 -iE 'requires .*nightly' || echo 'not stated in the release notes')"
+echo "Required: $(grep -m1 -iE 'requires .*nightly' < <(echo "$release" | jq -r '.body') || echo 'not stated in the release notes')"
 echo "Installed: $(roc version)"
 
 just --justfile "$repo_root/justfile" roc
