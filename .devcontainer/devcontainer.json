@@ -12,7 +12,7 @@
 		},
 		// devcontainers-extra: no official or maintainer feature exists
 		"ghcr.io/devcontainers-extra/features/shellcheck:1": {
-			"version": "0.11.0"
+			"version": "0.12.0"
 		}
 	},
 	"postCreateCommand": "git config --global --add safe.directory ${containerWorkspaceFolder}"
