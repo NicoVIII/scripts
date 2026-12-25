@@ -76,7 +76,7 @@ name_episode! = |video, show|
 	}
 
 ## Skips a video that is already there, so a series can be continued.
-download_missing! : { info_dir : Path, part_dir : Str, target : Naming.Target } => Try({}, _)
+download_missing! : { info_file : Path, part_dir : Str, target : Naming.Target } => Try({}, _)
 download_missing! = |spec| {
 	file = if (Str.is_empty(spec.target.folder)) "${spec.target.stem}.mkv" else "${spec.target.folder}/${spec.target.stem}.mkv"
 	if Path.unix(file).exists!()? {
@@ -87,15 +87,44 @@ download_missing! = |spec| {
 	}
 }
 
-download_all! : List(Str), Path, Path => Try({}, _)
-download_all! = |pages, info_dir, part_dir| {
-	part_dir_name = part_dir.to_str()?
+## The pages of all videos behind `urls`, and the URLs that have none.
+list_all! : List(Str) => Try({ pages : List(Str), failed : List(Str) }, _)
+list_all! = |urls| {
+	var $pages = []
+	var $failed = []
+	for url in urls {
+		match YtDlp.list_pages!(url) {
+			Ok(pages) => {
+				$pages = $pages.concat(pages)
+			}
+			Err(BadExitStatus(_)) => {
+				$failed = $failed.append(url)
+			}
+			Err(NoVideos(_)) => {
+				Stderr.line!("No videos found at ${url}")?
+				$failed = $failed.append(url)
+			}
+			Err(err) => return Err(err)
+		}
+	}
+	Ok({ pages: $pages, failed: $failed })
+}
+
+Planned : { page : Str, info_file : Path, target : Naming.Target }
+
+## Names every video, which includes all questions to the user.
+plan_all! : List(Str), Path => Try({ planned : List(Planned), failed : List(Str) }, _)
+plan_all! = |pages, info_dir| {
 	# Usually all pages are of one series; its episodes are fetched only once.
 	var $shows = []
+	var $planned = []
 	var $failed = []
+	var $nr = 0.U64
 	for page in pages {
-		match YtDlp.video!(page, info_dir) {
-			Ok(video) => {
+		$nr = $nr + 1
+		Stdout.line!("Looking up video ${$nr.to_str()} of ${pages.len().to_str()}")?
+		match YtDlp.video!({ page, info_dir, name: $nr.to_str() }) {
+			Ok({ video, info_file }) => {
 				target = if video.numbers.is_ok() {
 					shows = $shows
 					show = match shows.find_first(|known| known.series == video.series) {
@@ -110,22 +139,42 @@ download_all! = |pages, info_dir, part_dir| {
 				} else {
 					Naming.site_target(video)
 				}
-				match download_missing!({ info_dir, part_dir: part_dir_name, target }) {
-					Ok({}) => {}
-					Err(BadExitStatus(_)) => {
-						$failed = $failed.append(page)
-					}
-					Err(err) => return Err(err)
-				}
+				$planned = $planned.append({ page, info_file, target })
 			}
-			# One video that isn't available shouldn't hold up the others.
 			Err(BadExitStatus(_)) => {
 				$failed = $failed.append(page)
 			}
 			Err(err) => return Err(err)
 		}
 	}
-	if $failed.is_empty() Ok({}) else Err(Failed($failed))
+	Ok({ planned: $planned, failed: $failed })
+}
+
+## Returns the pages of the videos that failed.
+download_all! : List(Planned), Str => Try(List(Str), _)
+download_all! = |planned, part_dir| {
+	var $failed = []
+	for { page, info_file, target } in planned {
+		match download_missing!({ info_file, part_dir, target }) {
+			Ok({}) => {}
+			Err(BadExitStatus(_)) => {
+				$failed = $failed.append(page)
+			}
+			Err(err) => return Err(err)
+		}
+	}
+	Ok($failed)
+}
+
+## Everything is looked up and asked before the first download, so the
+## downloads can run unattended. What isn't available doesn't hold up the rest.
+process! : List(Str), Path, Path => Try({}, _)
+process! = |urls, info_dir, part_dir| {
+	listed = list_all!(urls)?
+	plan = plan_all!(listed.pages, info_dir)?
+	not_downloaded = download_all!(plan.planned, part_dir.to_str()?)?
+	failed = listed.failed.concat(plan.failed).concat(not_downloaded)
+	if failed.is_empty() Ok({}) else Err(Failed(failed))
 }
 
 run! : List(OsStr) => Try({}, _)
@@ -134,13 +183,9 @@ run! = |args| {
 	if urls.is_empty() {
 		return Err(Usage)
 	}
-	var $pages = []
-	for url in urls {
-		$pages = $pages.concat(YtDlp.list_pages!(url)?)
-	}
 	part_dir = Env.cwd!()?.join(".video_download")
 	info_dir = Env.create_temp_dir!()?
-	result = download_all!($pages, info_dir, part_dir)
+	result = process!(urls, info_dir, part_dir)
 	info_dir.delete_all!()?
 	# Not empty means an unfinished download, which the next run continues.
 	_ = part_dir.delete_empty!()
@@ -152,7 +197,6 @@ describe_error = |err|
 	match err {
 		Usage => "Usage: video_download.sh <url>..."
 		Failed(pages) => "Failed:\n${Str.join_with(pages, "\n")}"
-		BadExitStatus(_) => "yt-dlp failed."
 		other => Settings.describe_error(other) ?? (Tmdb.describe_error(other) ?? (YtDlp.describe_error(other) ?? Str.inspect(other)))
 	}
 

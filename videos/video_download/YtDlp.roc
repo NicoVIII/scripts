@@ -33,19 +33,17 @@ YtDlp :: {}.{
 			_ => Err(BadVideoInfo(output))
 		}
 
-	info_file : Path -> Path
-	info_file = |info_dir| info_dir.join("video.info.json")
-
-	## Also leaves yt-dlp's own info in `info_dir` for `download!`, so the site is
-	## only asked once per video.
-	video! : Str, Path => Try(Naming.Video, _)
-	video! = |page, info_dir| {
-		output = command(["--no-simulate", "--skip-download", "--write-info-json", "--output", "infojson:video", "--print", fields])
+	## Also leaves yt-dlp's own info in `info_dir` for `download!`, so the site
+	## is only asked once per video. `name` has to be unique in there. If the
+	## links in it have expired by then, yt-dlp asks the site again itself.
+	video! : { page : Str, info_dir : Path, name : Str } => Try({ video : Naming.Video, info_file : Path }, _)
+	video! = |{ page, info_dir, name }| {
+		output = command(["--no-simulate", "--skip-download", "--write-info-json", "--output", "infojson:${name}", "--print", fields])
 			.arg("--paths")
 			.arg(info_dir.to_os_str())
 			.args(["--", page].map(OsStr.from_str))
 			.capture!()?
-		parse_video(output)
+		Ok({ video: parse_video(output)?, info_file: info_dir.join("${name}.info.json") })
 	}
 
 	## Unfinished files stay in `part_dir`, so a video in its final place is
@@ -53,12 +51,12 @@ YtDlp :: {}.{
 	##
 	## No --format: yt-dlp's default is the best quality and already prefers
 	## the main audio over the audio description.
-	download! : { info_dir : Path, part_dir : Str, target : Naming.Target } => Try({}, _)
+	download! : { info_file : Path, part_dir : Str, target : Naming.Target } => Try({}, _)
 	download! = |spec| {
 		folder = if (Str.is_empty(spec.target.folder)) "." else spec.target.folder
 		Cmd.new("yt-dlp")
 			.arg("--load-info-json")
-			.arg(info_file(spec.info_dir).to_os_str())
+			.arg(spec.info_file.to_os_str())
 			.args(
 				[
 					"--remux-video", "mkv",
@@ -78,7 +76,6 @@ YtDlp :: {}.{
 	describe_error : _ -> Try(Str, [Unknown])
 	describe_error = |err|
 		match err {
-			NoVideos(url) => Ok("No videos found at ${url}")
 			BadVideoInfo(output) => Ok("yt-dlp's answer has an unexpected format: ${output}")
 			CmdErr(StartFailed(NotFound, _)) => Ok("yt-dlp is not installed.")
 			_ => Err(Unknown)

@@ -2,13 +2,13 @@
 
 ## video_download
 
-Downloads videos into the current folder:
+Downloads videos into the current folder, one after the other:
 
 ```sh
 video_download.sh <url>...
 ```
 
-You get an `.mkv` per video in the best quality on offer, with the subtitles embedded if there are any. The URL of a series page downloads every episode of it. Videos that are already there are skipped, and an interrupted download continues when you run the same command again.
+You get an `.mkv` per video in the best quality on offer, with the subtitles embedded if there are any. The URL of a series page downloads every episode of it. All videos are looked up first, including any questions to you, so the downloads can then run unattended. A URL or video that fails doesn't stop the others; the failed ones are listed at the end. Videos that are already there are skipped, and an interrupted download continues when you run the same command again.
 
 Episodes are named for Jellyfin, with the season and number from [TMDB](https://www.themoviedb.org/):
 
