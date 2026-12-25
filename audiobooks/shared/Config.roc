@@ -1,19 +1,22 @@
 import pf.Env
 import pf.Path
 
-## Settings files of the audiobook scripts, in a TOML subset: `key = value`
+## Settings files of the scripts, in a TOML subset: `key = value`
 ## lines, `["<name>"]` tables and `#` comment lines.
 Config :: {}.{
 
-	## `$XDG_CONFIG_HOME/audiobooks`, falling back to `~/.config/audiobooks`.
-	dir! : () => Try(Path, _)
-	dir! = || {
+	## `$XDG_CONFIG_HOME/<category>`, falling back to `~/.config/<category>`.
+	category_dir! : Str => Try(Path, _)
+	category_dir! = |category| {
 		base = match Env.var_str!("XDG_CONFIG_HOME") {
 			Ok(dir) if !Str.is_empty(dir) => Path.unix(dir)
 			_ => Path.unix(Env.var_str!("HOME")?).join(".config")
 		}
-		Ok(base.join("audiobooks"))
+		Ok(base.join(category))
 	}
+
+	dir! : () => Try(Path, _)
+	dir! = || category_dir!("audiobooks")
 
 	quote_byte : U8
 	quote_byte = 34
