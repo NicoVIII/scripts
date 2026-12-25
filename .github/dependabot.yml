@@ -1,5 +1,4 @@
-# Two groups per ecosystem, split by update level, so one major bump never
-# holds back the safe minor/patch ones in the same PR.
+# Majors stay ungrouped, one PR each, so none holds back another update.
 #
 # Not covered, still bumped by hand:
 # - Tool versions pinned in devcontainer feature options (roc, just,
@@ -12,22 +11,20 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       github-actions:
         patterns: ["*"]
         update-types: [minor, patch]
-      github-actions-major:
-        patterns: ["*"]
-        update-types: [major]
 
   - package-ecosystem: devcontainers
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       devcontainers:
         patterns: ["*"]
         update-types: [minor, patch]
-      devcontainers-major:
-        patterns: ["*"]
-        update-types: [major]
