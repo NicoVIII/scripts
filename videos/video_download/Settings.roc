@@ -1,8 +1,8 @@
 import pf.Path
 import shared.Config
 
-## `~/.config/videos/zdf.toml`, in `Config`'s TOML subset: `tmdb_api_key` first,
-## then a `["<ZDF series>"]` table per series with `tmdb`, the show's id or
+## `~/.config/videos/download.toml`, in `Config`'s TOML subset: `tmdb_api_key` first,
+## then a `["<series>"]` table per series with `tmdb`, the show's id or
 ## "none" for a series TMDB doesn't have.
 Settings :: {}.{
 
@@ -11,7 +11,7 @@ Settings :: {}.{
 	Known : { api_key : Str, series : List({ name : Str, show : Show }) }
 
 	file! : () => Try(Path, _)
-	file! = || Ok(Config.category_dir!("videos")?.join("zdf.toml"))
+	file! = || Ok(Config.category_dir!("videos")?.join("download.toml"))
 
 	parse_show : Str -> Try(Show, Str)
 	parse_show = |value|

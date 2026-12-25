@@ -2,7 +2,7 @@ import shared.Chapters
 import shared.Naming as FileNaming
 import Tmdb
 
-## Which TMDB episode a ZDF video is, and the names Jellyfin expects for it.
+## Which TMDB episode a video is, and the names Jellyfin expects for it.
 Naming :: {}.{
 
 	## `numbers` is missing for anything but numbered episodes. ZDF reports a
@@ -12,7 +12,7 @@ Naming :: {}.{
 	## `folder` is relative, and empty for the current folder.
 	Target : { folder : Str, stem : Str }
 
-	## Spelling, punctuation and case differ between the two sites.
+	## Spelling, punctuation and case differ between TMDB and the video's site.
 	normalize : Str -> List(U8)
 	normalize = |title|
 		Str.to_utf8(Str.with_ascii_lowercased(title)).keep_if(|byte| (byte >= 97 and byte <= 122) or (byte >= 48 and byte <= 57))
@@ -24,7 +24,7 @@ Naming :: {}.{
 			_ => Err(NoMatch)
 		}
 
-	## The numbering differs between ZDF and TMDB (ZDF e.g. counts years as
+	## The numbering differs between sites and TMDB (ZDF e.g. counts years as
 	## seasons) but the air date rarely does. The title decides between several
 	## episodes of one day, and finds those TMDB dates differently.
 	find_episode : List(Tmdb.Episode), Video -> Try(Tmdb.Episode, [NoMatch])
@@ -52,9 +52,9 @@ Naming :: {}.{
 		}
 	}
 
-	## For everything TMDB can't name.
-	zdf_target : Video -> Target
-	zdf_target = |video| {
+	## The site's own names, for everything TMDB can't name.
+	site_target : Video -> Target
+	site_target = |video| {
 		prefix = video.numbers.map_ok(|{ season, episode }| "${video.series} - S${pad(season)}E${pad(episode)} - ") ?? ""
 		stem = FileNaming.suggest_file_name("${prefix}${video.title}")
 		{ folder: "", stem: if (Str.is_empty(stem)) video.id else stem }
@@ -80,5 +80,5 @@ expect Naming.find_episode([episode(5, 1, "Weltweit", "2023-08-01"), episode(18,
 expect Naming.find_episode([episode(1, 1, "???", "")], video("!", "")) == Err(NoMatch)
 
 expect Naming.tmdb_target({ id: 241109, name: "BesserEsser", year: "2022" }, episode(18, 3, "Die Tricks von ALDI", "2026-01-27")) == { folder: "BesserEsser (2022) [tmdbid-241109]/Season 18", stem: "BesserEsser S18E03" }
-expect Naming.zdf_target(video("Wo?", "")) == { folder: "", stem: "S - S2026E03 - Wo" }
-expect Naming.zdf_target({ ..video("Sudan: Hungersnot", ""), numbers: Err(Missing) }) == { folder: "", stem: "Sudan - Hungersnot" }
+expect Naming.site_target(video("Wo?", "")) == { folder: "", stem: "S - S2026E03 - Wo" }
+expect Naming.site_target({ ..video("Sudan: Hungersnot", ""), numbers: Err(Missing) }) == { folder: "", stem: "Sudan - Hungersnot" }
