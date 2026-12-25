@@ -2,6 +2,26 @@
 
 - **Only `foundation` issues carry a scope label**, the ones whose description starts with `Scope:`.
 
+## Standards
+
+The standards this repository follows are pinned in `docs/standards/`; an empty folder is filled by `git submodule update --init`.
+
+- **A task usually falls under several standards, and every one whose work it includes is read before starting.**
+- **Where the repository falls short of a standard and has not declared that as deliberate, what a change adds follows the standard as far as it can on its own.** Where that would take structure the repository lacks, or moving existing code, follow the repository and name the gap in the answer. Don't widen the task to close it.
+
+Read before:
+
+- `code-style.md`: writing or reviewing any code.
+- `language-choice.md`: adding a script, a tool or a language.
+- `architecture.md`: designing, changing or reviewing module structure, domain types, boundaries or error handling.
+- `testing.md`: writing, placing or reviewing tests, or verifying by hand that a change works.
+- `repo-setup.md`: changing tooling: task runner, hooks, CI, devcontainer, dependency updates, repository settings.
+- `documentation.md`: deciding where knowledge gets written down, or writing or reviewing a README, `AGENTS.md`, a decision record or other docs.
+- `github.md`: filing, refining, labelling or closing an issue.
+- `commit-messages.md`: writing a commit message.
+
+The pin moves only with an audit against the new version, so a Dependabot pull request for it is not merged.
+
 ## Tools and workflows (audiobooks)
 
 - `tools/` scripts take all input as arguments and never prompt. `workflows/` prompt and compose tools.
