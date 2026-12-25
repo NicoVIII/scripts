@@ -1,10 +1,10 @@
 # scripts
 
-This is a collection of useful scripts I use for various purposes. They are organized into different categories based on their functionality.
+Scripts that turn audiobook rips into a tidy library and download videos for Jellyfin. Each category has its own folder.
 
 ## Roc scripts
 
-The Roc scripts need the [Roc release](https://github.com/roc-lang/roc/releases) pinned in `.devcontainer/devcontainer.json` as `roc` on the PATH. They target [basic-cli](https://github.com/roc-lang/basic-cli) 0.28.1.
+The Roc scripts need the [Roc release](https://github.com/roc-lang/roc/releases) pinned in `.devcontainer/devcontainer.json` as `roc` on the PATH. They are built on [basic-cli](https://github.com/roc-lang/basic-cli).
 
 Each script is a folder with a `main.roc` entry point and a `<script>.sh` wrapper next to it, which is what you run. Modules used by several scripts of a category live in that category's `shared/` package (e.g. `audiobooks/shared/`), which apps import by relative path (`shared: "../../shared/main.roc"` from `audiobooks/tools/<script>/`). `videos/` has none of its own and borrows the general modules (prompts, settings files, file names) from `audiobooks/shared/`.
 
