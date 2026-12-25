@@ -1,5 +1,7 @@
 # Agent notes
 
+- **Only `foundation` issues carry a scope label**, the ones whose description starts with `Scope:`.
+
 ## Tools and workflows (audiobooks)
 
 - `tools/` scripts take all input as arguments and never prompt. `workflows/` prompt and compose tools.
