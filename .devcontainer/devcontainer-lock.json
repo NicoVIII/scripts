@@ -6,9 +6,9 @@
       "integrity": "sha256:8e6d050e4ead6a0350dbe4c70611e351f32cb61a8cc5cb2b39da0cf29ff3bed5"
     },
     "ghcr.io/nicoviii/devcontainer-features/just:0": {
-      "version": "0.1.0",
-      "resolved": "ghcr.io/nicoviii/devcontainer-features/just@sha256:64ecc19b8a284a50fca91816bc7e93607c85064690ac365b00f54f3ebc5677a8",
-      "integrity": "sha256:64ecc19b8a284a50fca91816bc7e93607c85064690ac365b00f54f3ebc5677a8"
+      "version": "0.1.1",
+      "resolved": "ghcr.io/nicoviii/devcontainer-features/just@sha256:e1a0e1ceaf9a8e15bec70ccbd6d946f4388cd6963675bd9b9949a067854fe66c",
+      "integrity": "sha256:e1a0e1ceaf9a8e15bec70ccbd6d946f4388cd6963675bd9b9949a067854fe66c"
     },
     "ghcr.io/nicoviii/devcontainer-features/roc:0": {
       "version": "0.2.0",
