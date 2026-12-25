@@ -36,7 +36,7 @@ YtDlp :: {}.{
 	info_file : Path -> Path
 	info_file = |info_dir| info_dir.join("video.info.json")
 
-	## Also leaves yt-dlp's own info in `info_dir` for `download!`, so ZDF is
+	## Also leaves yt-dlp's own info in `info_dir` for `download!`, so the site is
 	## only asked once per video.
 	video! : Str, Path => Try(Naming.Video, _)
 	video! = |page, info_dir| {

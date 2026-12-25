@@ -1,8 +1,8 @@
-## Download videos from the ZDF Mediathek into the current folder in the best
-## quality with subtitles. Episodes are named for Jellyfin with TMDB metadata;
-## which TMDB show a ZDF series is gets asked once and remembered.
+## Download videos with yt-dlp into the current folder in the best quality with
+## subtitles. Episodes are named for Jellyfin with TMDB metadata; which TMDB
+## show a series is gets asked once and remembered.
 ##
-## Usage: zdf_download.sh <url>...
+## Usage: video_download.sh <url>...
 app [main!] {
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
 	shared: "../../audiobooks/shared/main.roc",
@@ -25,9 +25,9 @@ show_option = |show| { label: show.name, detail: "${show.year}  https://www.them
 ask_show! : Str, Str, Str => Try(Settings.Show, _)
 ask_show! = |api_key, series, search| {
 	found = Tmdb.search!(api_key, search)?.take_first(9)
-	options = found.map(show_option).append({ label: "not on TMDB", detail: "keep ZDF's names", value: Picked(NotOnTmdb) })
+	options = found.map(show_option).append({ label: "not on TMDB", detail: "keep the site's names", value: Picked(NotOnTmdb) })
 	answer = Prompt.choose!(
-		"\nTMDB results for '${search}'. Which one is ZDF's series '${series}'",
+		"\nTMDB results for '${search}'. Which one is the series '${series}'",
 		options,
 		"enter another name to search for",
 		|text| Prompt.non_empty(text).map_ok(|name| Search(name)),
@@ -59,7 +59,7 @@ find_show! = |series| {
 name_episode! : Naming.Video, [Found({ info : Tmdb.ShowInfo, episodes : List(Tmdb.Episode) }), NotOnTmdb] => Try(Naming.Target, _)
 name_episode! = |video, show|
 	match show {
-		NotOnTmdb => Ok(Naming.zdf_target(video))
+		NotOnTmdb => Ok(Naming.site_target(video))
 		Found({ info, episodes }) =>
 			match Naming.find_episode(episodes, video) {
 				Ok(episode) => {
@@ -68,8 +68,8 @@ name_episode! = |video, show|
 					Ok(target)
 				}
 				Err(NoMatch) => {
-					target = Naming.zdf_target(video)
-					Stderr.line!("Warning: TMDB has no episode of ${info.name} matching '${video.title}' (${video.date}), so it keeps ZDF's name.")?
+					target = Naming.site_target(video)
+					Stderr.line!("Warning: TMDB has no episode of ${info.name} matching '${video.title}' (${video.date}), so it keeps the site's name.")?
 					Ok(target)
 				}
 			}
@@ -108,7 +108,7 @@ download_all! = |pages, info_dir, part_dir| {
 					}
 					name_episode!(video, show)?
 				} else {
-					Naming.zdf_target(video)
+					Naming.site_target(video)
 				}
 				match download_missing!({ info_dir, part_dir: part_dir_name, target }) {
 					Ok({}) => {}
@@ -138,7 +138,7 @@ run! = |args| {
 	for url in urls {
 		$pages = $pages.concat(YtDlp.list_pages!(url)?)
 	}
-	part_dir = Env.cwd!()?.join(".zdf_download")
+	part_dir = Env.cwd!()?.join(".video_download")
 	info_dir = Env.create_temp_dir!()?
 	result = download_all!($pages, info_dir, part_dir)
 	info_dir.delete_all!()?
@@ -150,7 +150,7 @@ run! = |args| {
 describe_error : _ -> Str
 describe_error = |err|
 	match err {
-		Usage => "Usage: zdf_download.sh <url>..."
+		Usage => "Usage: video_download.sh <url>..."
 		Failed(pages) => "Failed:\n${Str.join_with(pages, "\n")}"
 		BadExitStatus(_) => "yt-dlp failed."
 		other => Settings.describe_error(other) ?? (Tmdb.describe_error(other) ?? (YtDlp.describe_error(other) ?? Str.inspect(other)))
